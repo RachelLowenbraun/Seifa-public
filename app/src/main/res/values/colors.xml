@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="seifa_primary">#1B5E20</color>
+    <color name="seifa_status_active">#2E7D32</color>
+    <color name="seifa_status_inactive">#9E9E9E</color>
+</resources>

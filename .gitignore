@@ -1,0 +1,41 @@
+# Android
+.gradle/
+.idea/
+*.iml
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+*.swp
+*.swo
+*~
+.vscode/
+
+# Project-specific
+*.log
+.env
+secrets/
+
+# Patch staging and build outputs
+.mvp_patch/
+*.apk
+*.aab
+.kotlin/
+functions/node_modules/
+
+# Machine-specific certificates (see README.md)
+gradle/certs/
+
+# Signing keys and their passwords never go to GitHub
+*.jks
+*.keystore
+keystore.properties
+
+app/google-services.json

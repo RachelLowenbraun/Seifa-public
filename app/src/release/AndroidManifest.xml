@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Google Play (release) builds only: Seifa does not send text messages from
+  the phone, so the SMS permission and its result receiver are removed.
+  Safety Circle texts are sent by the server instead (functions/index.js).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
+
+    <application>
+        <receiver android:name=".safety.notify.SmsSentReceiver" tools:node="remove" />
+    </application>
+</manifest>

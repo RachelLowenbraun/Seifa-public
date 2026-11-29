@@ -1,0 +1,75 @@
+rules_version = '2';
+
+// Seifa Safety Circle. Who can see what:
+//  - users/{uid}: only that person.
+//  - circles/{ownerUid}: the driver, and the people listed in it (by their
+//    confirmed phone number, see myPhone). Members may only mark themselves as joined.
+//  - alerts/{id}: the driver, and the members of that alert. Members may
+//    only add themselves as responders, and mark that their own phone
+//    showed the alert (`received`, so the server needn't text them).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    // The phone confirmed with a texted code. People sign in with Google or
+    // email + password and the phone is the second step; the server
+    // (confirmPhone) copies it into `seifa_phone`. The old phone-only sign-in
+    // (`phone_number`, before 0.3.1) is turned off and gets nothing here.
+    function myPhone() {
+      return request.auth.token.get('seifa_phone', '');
+    }
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+    // A member may only add their own number to `received`.
+    function onlyMyReceipt() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['received'])
+        || request.resource.data.received.diff(resource.data.get('received', {}))
+             .affectedKeys().hasOnly([myPhone().replace('[+]', '')]);
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /circles/{ownerUid} {
+      allow read: if signedIn()
+        && (request.auth.uid == ownerUid || myPhone() in resource.data.memberPhones);
+      allow create: if signedIn() && request.auth.uid == ownerUid
+        && request.resource.data.ownerUid == ownerUid;
+      allow update: if signedIn() && (
+        (request.auth.uid == ownerUid && request.resource.data.ownerUid == ownerUid)
+        || (myPhone() in resource.data.memberPhones && onlyChanges(['memberUids', 'joined']))
+      );
+      allow delete: if signedIn() && request.auth.uid == ownerUid;
+    }
+
+    match /alerts/{alertId} {
+      allow read: if signedIn()
+        && (resource.data.ownerUid == request.auth.uid || myPhone() in resource.data.memberPhones);
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if signedIn() && (
+        (resource.data.ownerUid == request.auth.uid && request.resource.data.ownerUid == request.auth.uid)
+        || (myPhone() in resource.data.memberPhones && onlyChanges(['responders', 'received', 'updatedAt']) && onlyMyReceipt())
+      );
+    }
+
+    // "Delete my account": the person asks; the server (deleteAccount
+    // function) erases their data and sign-in, then removes the request.
+    match /deletionRequests/{uid} {
+      allow create: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Notes between the driver and circle members during an alert.
+    function alertDoc(alertId) { return get(/databases/$(database)/documents/alerts/$(alertId)).data; }
+    function inAlert(alertId) {
+      return alertDoc(alertId).ownerUid == request.auth.uid || myPhone() in alertDoc(alertId).memberPhones;
+    }
+    match /alerts/{alertId}/notes/{noteId} {
+      allow read: if signedIn() && inAlert(alertId);
+      allow create: if signedIn() && inAlert(alertId)
+        && request.resource.data.authorPhone == myPhone()
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500;
+    }
+  }
+}
